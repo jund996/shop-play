@@ -156,6 +156,8 @@ button{font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparen
 .tbl input.emo{width:60px;text-align:center;font-size:22px}
 .tbl input.code{width:150px}
 .tbl input.price{width:110px}
+.tbl input.name{width:100%;min-width:150px}
+.tbl td.namecell{width:100%}
 .del,.prn{border:0;background:transparent;font-size:22px;padding:6px 8px}
 .del{color:var(--danger)}
 .bar{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
@@ -335,7 +337,7 @@ document.addEventListener('keydown',function(e){
 });
 
 /* ---------- items editor ---------- */
-function renderItems(){$('itemRows').innerHTML=items.map(function(it,i){return '<tr data-i="'+i+'"><td><input class="emo" data-f="emoji" value="'+esc(it.emoji)+'"></td><td><input data-f="name" value="'+esc(it.name)+'"></td><td><input class="price" data-f="price" inputmode="numeric" value="'+it.price+'"></td><td><input class="code" data-f="code" inputmode="numeric" value="'+esc(it.code)+'"></td><td style="white-space:nowrap"><button class="prn" title="인쇄 목록에 넣기">🖨️</button><button class="del" title="지우기">✕</button></td></tr>';}).join('');$('itemErr').textContent='';}
+function renderItems(){$('itemRows').innerHTML=items.map(function(it,i){return '<tr data-i="'+i+'"><td><input class="emo" data-f="emoji" value="'+esc(it.emoji)+'"></td><td class="namecell"><input class="name" data-f="name" value="'+esc(it.name)+'"></td><td><input class="price" data-f="price" inputmode="numeric" value="'+it.price+'"></td><td><input class="code" data-f="code" inputmode="numeric" value="'+esc(it.code)+'"></td><td style="white-space:nowrap"><button class="prn" title="인쇄 목록에 넣기">🖨️</button><button class="del" title="지우기">✕</button></td></tr>';}).join('');$('itemErr').textContent='';}
 $('itemRows').addEventListener('change',function(e){var inp=e.target;if(inp.tagName!=='INPUT')return;var i=+inp.closest('tr').getAttribute('data-i');var f=inp.getAttribute('data-f');var v=inp.value.trim();var err='';
  if(f==='price'){var n=parseInt(v.replace(/[^0-9]/g,''),10);if(isNaN(n))n=0;items[i].price=n;inp.value=n;}
  else if(f==='code'){if(!/^[0-9]{1,14}$/.test(v)){err='바코드 번호는 숫자만 써 주세요.';inp.value=items[i].code;}else if(items.some(function(x,j){return j!==i&&x.code===v;})){err='같은 바코드 번호가 이미 있어요.';inp.value=items[i].code;}else items[i].code=v;}
