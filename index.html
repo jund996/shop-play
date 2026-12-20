@@ -234,6 +234,7 @@ button{font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparen
     <h2 class="sec-title">목소리</h2>
     <p class="sec-sub">말하는 빠르기를 고르고 들어 보세요.</p>
     <div class="bar" style="margin-top:0;align-items:center">
+      <label style="font-weight:700">목소리 <select id="voiceSel" style="font-size:16px;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);max-width:260px"></select></label>
       <label style="font-weight:700">빠르기 <input type="range" id="rate" min="0.6" max="1.3" step="0.1" value="0.9" style="vertical-align:middle"></label>
       <button class="btn ghost" id="btnTest">🔊 들어보기</button>
     </div>
@@ -298,16 +299,21 @@ var ac=null;
 function audio(){try{if(!ac){var C=window.AudioContext||window.webkitAudioContext;if(C)ac=new C();}if(ac&&ac.state==='suspended')ac.resume();}catch(e){}}
 function beep(ok){if(!ac)return;try{var o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=ok?1760:220;g.gain.value=0.08;o.connect(g);g.connect(ac.destination);var t=ac.currentTime;o.start(t);g.gain.setValueAtTime(0.08,t);g.gain.exponentialRampToValueAtTime(0.0001,t+(ok?0.12:0.35));o.stop(t+(ok?0.13:0.36));}catch(e){}}
 var koVoice=null;
-function pickVoice(){try{var vs=speechSynthesis.getVoices();var ko=vs.filter(function(v){return /^ko/i.test(v.lang);});koVoice=ko.find(function(v){return /yuna|sora|female|여/i.test(v.name);})||ko[0]||null;}catch(e){}}
+var VKEY='shopplay.voice.v1';
+function koVoices(){try{return speechSynthesis.getVoices().filter(function(v){return /^ko/i.test(v.lang);});}catch(e){return [];}}
+function voiceScore(v){var n=v.name;return (/premium|프리미엄/i.test(n)?3:/enhanced|고급|향상/i.test(n)?2:0)+(/yuna|유나/i.test(n)?0.5:0);}
+function pickVoice(){var ko=koVoices();var saved=null;try{saved=localStorage.getItem(VKEY);}catch(e){}
+ koVoice=(saved&&ko.find(function(v){return v.voiceURI===saved;}))||ko.slice().sort(function(a,b){return voiceScore(b)-voiceScore(a);})[0]||null;
+ var sel=document.getElementById('voiceSel');if(sel){sel.innerHTML=ko.length?ko.map(function(v){return '<option value="'+esc(v.voiceURI)+'"'+(koVoice&&v.voiceURI===koVoice.voiceURI?' selected':'')+'>'+esc(v.name)+(v.localService===false?' (온라인)':'')+'</option>';}).join(''):'<option>한국어 음성이 없어요</option>';}}
 if('speechSynthesis' in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice;}
-function say(t){if(!('speechSynthesis' in window))return;try{speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(t);u.lang='ko-KR';if(koVoice)u.voice=koVoice;u.rate=rate;u.pitch=1.15;speechSynthesis.speak(u);}catch(e){}}
+function say(t){if(!('speechSynthesis' in window))return;try{speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(t);u.lang='ko-KR';if(koVoice)u.voice=koVoice;u.rate=rate;u.pitch=1;speechSynthesis.speak(u);}catch(e){}}
 function toast(t,ok){var el=$('toast');el.style.background=ok?'var(--accent2)':'var(--danger)';el.textContent=t;el.classList.remove('hidden');clearTimeout(toast._t);toast._t=setTimeout(function(){el.classList.add('hidden');},1800);}
 
 /* ---------- screens ---------- */
 function show(s){screen=s;['home','scan','done','thanks'].forEach(function(k){$('scr-'+k).classList.toggle('hidden',k!==s);});}
 function setTab(t){tab=t;['play','make','items'].forEach(function(k){$('tab-'+k).classList.toggle('hidden',k!==t);});
  Array.prototype.forEach.call(document.querySelectorAll('#tabs .tab'),function(b){var on=b.getAttribute('data-tab')===t;b.style.background=on?'var(--accent)':'transparent';b.style.color=on?'#fff':'var(--ink)';});
- if(t==='items')renderItems(); if(t==='make')renderMake(); if(t==='play')renderTap();}
+ if(t==='items'){renderItems();pickVoice();} if(t==='make')renderMake(); if(t==='play')renderTap();}
 Array.prototype.forEach.call(document.querySelectorAll('#tabs .tab'),function(b){b.addEventListener('click',function(){setTab(b.getAttribute('data-tab'));});});
 
 function startShop(silent){audio();cart=[];order=[];renderCart();show('scan');resetLast();if(!silent)say('어서 오세요. 물건의 바코드를 찍어 주세요.');}
@@ -382,6 +388,7 @@ $('btnReset').addEventListener('click',function(){if(confirm('물건 목록을 �
 $('rate').value=rate;$('rate').addEventListener('change',function(){rate=parseFloat(this.value)||0.9;try{localStorage.setItem(RKEY,String(rate));}catch(e){}});
 $('scanTest').addEventListener('keydown',function(e){if(e.key==='Enter'||e.keyCode===13){e.preventDefault();var v=digitsOnly(this.value);var it=items.find(function(x){return x.code===v;});
  $('scanTestMsg').textContent=v?('읽은 번호: '+v+(it?' ('+it.name+')':' (목록에 없는 번호)')):'';this.value='';}});
+$('voiceSel').addEventListener('change',function(){try{localStorage.setItem(VKEY,this.value);}catch(e){}pickVoice();audio();say('사과, 1000원입니다.');});
 $('btnTest').addEventListener('click',function(){audio();say('사과, 1000원입니다.');});
 
 /* ---------- Code 39 barcode ---------- */
