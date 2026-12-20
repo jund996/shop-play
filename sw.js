@@ -1,5 +1,5 @@
 // Offline support: keep the app's own files in a versioned cache. Items live in localStorage, not here.
-const VERSION = 'v1.2.0';
+const VERSION = 'v1.3.0';
 const CACHE = 'shopplay-' + VERSION;
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
