@@ -211,7 +211,7 @@ button{font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparen
           <button class="btn ghost" id="btnQAll">전체 물건 넣기</button>
           <button class="btn" id="btnLabelImg" style="background:var(--accent2)">🏷️ 라벨프린터용 이미지</button>
         </div>
-        <p class="sec-sub" style="margin:10px 0 0;font-size:13px">인쇄 버튼이 반응하지 않으면 브라우저의 공유 메뉴에서 프린트를 고르세요. 님봇 같은 라벨프린터를 쓰면 "라벨프린터용 이미지"로 50×30mm 라벨 그림을 만들어 사진에 저장할 수 있어요.</p>
+        <p class="sec-sub" style="margin:10px 0 0;font-size:13px">인쇄 버튼이 반응하지 않으면 브라우저의 공유 메뉴에서 프린트를 고르세요. 님봇 같은 라벨프린터를 쓰면 "라벨프린터용 이미지"로 50×30, 40×20, 30×20mm 라벨 그림을 만들어 사진에 저장할 수 있어요.</p>
       </div>
       <div id="labels" class="labels"></div>
     </div>
@@ -249,7 +249,8 @@ button{font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparen
       <h2 class="sec-title" style="margin:0">라벨프린터용 이미지</h2>
       <button class="btn ghost" id="btnImgClose">닫기</button>
     </div>
-    <p class="sec-sub" style="margin-top:8px">그림을 길게 눌러 "사진 앱에 저장"을 고르세요. 님봇 앱에서 50×30 라벨을 열고 사진(이미지)을 넣어 라벨에 꽉 차게 맞춘 뒤 인쇄하면 돼요.</p>
+    <p class="sec-sub" style="margin-top:8px">라벨지 크기를 고르고, 그림을 길게 눌러 "사진 앱에 저장"을 고르세요. 님봇 앱에서 같은 크기 라벨을 열고 사진(이미지)을 넣어 라벨에 꽉 차게 맞춘 뒤 인쇄하면 돼요.</p>
+    <div class="chips" id="sizeChips" style="margin:0 0 12px"></div>
     <div class="bar" style="margin-top:0"><button class="btn" id="btnImgShare">한꺼번에 저장·공유하기</button></div>
     <div id="imgList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-top:14px"></div>
   </div>
@@ -406,25 +407,37 @@ $('btnQClear').addEventListener('click',function(){if(!queue.length)return;if(co
 $('btnQAll').addEventListener('click',function(){items.forEach(function(it){if(it.code.length<=6)queue.push(it.code);});saveQ();renderQueue();});
 
 /* ---------- label printer images (50x30mm @203dpi = 400x240px) ---------- */
-function labelCanvas(it){var W=400,H=240,c=document.createElement('canvas');c.width=W;c.height=H;var g=c.getContext('2d');
+/* sizes in mm; 203dpi is 8 dots per mm */
+var LSIZES=[{k:'50x30',w:50,h:30},{k:'40x20',w:40,h:20},{k:'30x20',w:30,h:20}];
+var lsize='50x30';try{var ls=localStorage.getItem('shopplay.lsize.v1');if(ls&&LSIZES.some(function(z){return z.k===ls;}))lsize=ls;}catch(e){}
+function fitFont(g,txt,max,start,min,weight,font){var fs=start;g.font=weight+' '+fs+'px '+font;while(g.measureText(txt).width>max&&fs>min){fs-=1;g.font=weight+' '+fs+'px '+font;}return fs;}
+function labelCanvas(it){var z=LSIZES.find(function(s){return s.k===lsize;})||LSIZES[0];var W=z.w*8,H=z.h*8,c=document.createElement('canvas');c.width=W;c.height=H;var g=c.getContext('2d');
  g.fillStyle='#fff';g.fillRect(0,0,W,H);g.fillStyle='#000';g.textBaseline='middle';g.textAlign='center';
- var font='"Apple SD Gothic Neo","Noto Sans KR",sans-serif';
- var title=it.emoji+' '+it.name,fs=40;g.font='800 '+fs+'px '+font;while(g.measureText(title).width>W-24&&fs>18){fs-=2;g.font='800 '+fs+'px '+font;}
- g.fillText(title,W/2,30);
- g.font='700 26px '+font;g.fillText(won(it.price),W/2,70);
+ var font='"Apple SD Gothic Neo","Noto Sans KR",sans-serif',pad=Math.round(W*0.05),y,bh,numFs;
+ if(H>=200){ /* tall label: name, price, barcode, digits */
+   fitFont(g,it.emoji+' '+it.name,W-pad*2,40,16,'800',font);g.fillText(it.emoji+' '+it.name,W/2,30);
+   g.font='700 26px '+font;g.fillText(won(it.price),W/2,70);
+   y=92;bh=112;numFs=20;
+ }else{ /* short label: one line with name and price */
+   var line=it.emoji+' '+it.name+'  '+won(it.price);fitFont(g,line,W-pad*2,26,12,'800',font);g.fillText(line,W/2,20);
+   y=38;bh=H-38-26;numFs=16;
+ }
  var s='*'+it.code+'*',seq=[];for(var i=0;i<s.length;i++){var p=C39[s[i]];if(!p)continue;for(var j=0;j<9;j++)seq.push({bar:j%2===0,w:p[j]==='w'?3:1});if(i<s.length-1)seq.push({bar:false,w:1});}
- var units=seq.reduce(function(a,b){return a+b.w;},0),m=Math.max(1,Math.floor((W-40)/units)),bw=units*m,x=Math.round((W-bw)/2),y=92,bh=112;
+ var units=seq.reduce(function(a,b){return a+b.w;},0)+20,m=Math.max(1,Math.floor(W/units)),bw=(units-20)*m,x=Math.round((W-bw)/2);
  seq.forEach(function(e){if(e.bar)g.fillRect(x,y,e.w*m,bh);x+=e.w*m;});
- g.font='600 20px '+font;g.fillText(it.code.split('').join(' '),W/2,y+bh+16);
+ g.font='600 '+numFs+'px '+font;g.fillText(it.code.split('').join(' '),W/2,y+bh+numFs*0.8);
  return c;}
+function renderSizeChips(){$('sizeChips').innerHTML=LSIZES.map(function(z){return '<button data-k="'+z.k+'" class="'+(z.k===lsize?'sel':'')+'">'+z.w+'×'+z.h+'mm</button>';}).join('');}
 function dataToFile(url,name){var b=atob(url.split(',')[1]),a=new Uint8Array(b.length);for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);try{return new File([a],name,{type:'image/png'});}catch(e){return null;}}
 var imgFiles=[];
+$('sizeChips').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;lsize=b.getAttribute('data-k');try{localStorage.setItem('shopplay.lsize.v1',lsize);}catch(er){}$('btnLabelImg').click();});
 $('btnLabelImg').addEventListener('click',function(){
+ renderSizeChips();
  var list=queue.length?queue.slice():items.filter(function(it){return it.code.length<=6;}).map(function(it){return it.code;});
  var seen={},its=[];list.forEach(function(code){if(seen[code])return;seen[code]=1;var it=items.find(function(x){return x.code===code;});if(it)its.push(it);});
  if(!its.length){toast('이미지로 만들 물건이 없어요');return;}
  imgFiles=[];var html='';
- its.forEach(function(it){var url=labelCanvas(it).toDataURL('image/png');var f=dataToFile(url,'label-'+it.code+'.png');if(f)imgFiles.push(f);
+ its.forEach(function(it){var url=labelCanvas(it).toDataURL('image/png');var f=dataToFile(url,'label-'+lsize+'-'+it.code+'.png');if(f)imgFiles.push(f);
    html+='<figure style="margin:0;text-align:center"><img src="'+url+'" alt="'+esc(it.name)+' 라벨" style="width:100%;border:1px solid var(--line);border-radius:10px;background:#fff"><figcaption style="font-size:14px;color:var(--sub);margin-top:4px">'+esc(it.name)+'</figcaption></figure>';});
  $('imgList').innerHTML=html;
  $('btnImgShare').style.display=(navigator.canShare&&imgFiles.length&&navigator.canShare({files:imgFiles}))?'':'none';
